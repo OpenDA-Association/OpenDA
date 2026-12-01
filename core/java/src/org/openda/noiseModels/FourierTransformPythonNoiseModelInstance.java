@@ -4,6 +4,7 @@ import org.openda.interfaces.*;
 import org.openda.utils.Instance;
 
 import java.io.File;
+import java.io.IOException;
 
 public class FourierTransformPythonNoiseModelInstance extends Instance implements IStochModelInstance {
 
@@ -124,7 +125,22 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 
 	@Override
 	public void compute(ITime targetTime) {
-		// Pass current state via file to Python script, run the script with passing parameters, and retrieve the updated state from the updated noise file.
+		// Pass current state via file to Python script, run the script with passing parameters written in ini file, and retrieve the updated state from the updated noise file.
+		//TODO: where to place and execute the python script?
+		//TODO: write netcdf
+		try {
+			Process process = new ProcessBuilder("python", "path/to/script.py")
+				.redirectErrorStream(true)
+				.start();
+			String output = new String(process.getInputStream().readAllBytes());
+			int exitCode = process.waitFor();
+
+			System.out.println(output);
+			System.out.println("Exit code: " + exitCode);
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		// TODO read netcdf
 	}
 
 	@Override
@@ -190,5 +206,21 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 	@Override
 	public void initialize(File workingDir, String[] arguments) {
 		// read config
+	}
+
+	public static void main(String[] args) {
+		try {
+			Process process = new ProcessBuilder("python", "C:\\openda\\featureBranchAlpha\\public\\core\\java\\src\\org\\openda\\noiseModels\\generate_noise_2d.py")
+				.redirectErrorStream(true)
+				.start();
+			String output = new String(process.getInputStream().readAllBytes());
+			int exitCode = process.waitFor();
+
+			System.out.println(output);
+			System.out.println("Exit code: " + exitCode);
+			// TODO install required packages
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
 	}
 }

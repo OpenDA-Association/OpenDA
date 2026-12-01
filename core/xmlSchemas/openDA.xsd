@@ -9,6 +9,7 @@
 	<xs:include schemaLocation="openDaFilterRestart.xsd"/>
 	<xs:include schemaLocation="opendaKalmanGainStorage.xsd"/>
 	<xs:include schemaLocation="blackBoxStochModelConfig.xsd"/>
+	<xs:include schemaLocation="noiseModels/spectralNoisePythonModelInstance.xsd"/>
 	<xs:include schemaLocation="blackBoxTemplateConfig.xsd"/>
 	<xs:include schemaLocation="rangeValidationConfig.xsd"/>
 </xs:schema>
