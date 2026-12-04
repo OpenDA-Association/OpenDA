@@ -141,6 +141,7 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 			throw new RuntimeException(e);
 		}
 		// TODO read netcdf
+
 	}
 
 	@Override
@@ -210,9 +211,12 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 
 	public static void main(String[] args) {
 		try {
-			Process process = new ProcessBuilder("python", "C:\\openda\\featureBranchAlpha\\public\\core\\java\\src\\org\\openda\\noiseModels\\generate_noise_2d.py")
+			File pathtoPythonScript = new File("C:\\openda\\featureBranchAlpha\\public\\core\\java\\src\\org\\openda\\noiseModels\\generate_noise_2d.py");
+			Process process = new ProcessBuilder("python", pathtoPythonScript.getAbsolutePath())
+				.directory(pathtoPythonScript.getParentFile())
 				.redirectErrorStream(true)
 				.start();
+
 			String output = new String(process.getInputStream().readAllBytes());
 			int exitCode = process.waitFor();
 
