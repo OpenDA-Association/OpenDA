@@ -137,6 +137,7 @@ public class NetcdfGridTimeSeriesExchangeItem implements IGridTimeSeriesExchange
 	}
 
 	public double[] getValuesAsDoublesForSingleTimeIndex(int timeIndex) {
+
 		if (this.realizationDimensionIndex == -1) {
 			return this.netcdfDataObject.readDataForExchangeItemFor2DGridForSingleTime(this, this.timeDimensionIndex, timeIndex,
 					this.dimensionIndexToFlipForReadData);

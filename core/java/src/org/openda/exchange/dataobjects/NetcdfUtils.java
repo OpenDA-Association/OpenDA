@@ -757,6 +757,7 @@ public class NetcdfUtils {
 
     public static void writeSelectedData(NetcdfFormatWriter NetcdfFormatWriter, Variable variable, int[] origin, int[] sizeArray, double[] values) {
 		//replace NaN values with missing value for variable.
+		DataType dataType = variable.getDataType();
 		double missingValue = getMissingValueDouble(variable);
 		if (!Double.isNaN(missingValue)) {
 			double[] newValues = new double[values.length];
@@ -770,7 +771,47 @@ public class NetcdfUtils {
 		}
 
 		//prepare array for writing.
-		ucar.ma2.Array array = ucar.ma2.Array.factory(DataType.DOUBLE, sizeArray, values);
+		Object valuesInNeededType;
+		switch (dataType) {
+			case DOUBLE: {
+				valuesInNeededType = values;
+				break;
+			}
+			case FLOAT: {
+				float[] out = new float[values.length];
+				for (int i = 0; i < values.length; i++) out[i] = (float) values[i];
+				valuesInNeededType = out;
+				break;
+			}
+			case INT: {
+				int[] out = new int[values.length];
+				for (int i = 0; i < values.length; i++) out[i] = (int) Math.round(values[i]);
+				valuesInNeededType = out;
+				break;
+			}
+			case SHORT: {
+				short[] out = new short[values.length];
+				for (int i = 0; i < values.length; i++) out[i] = (short) Math.round(values[i]);
+				valuesInNeededType = out;
+				break;
+			}
+			case BYTE: {
+				byte[] out = new byte[values.length];
+				for (int i = 0; i < values.length; i++) out[i] = (byte) Math.round(values[i]);
+				valuesInNeededType = out;
+				break;
+			}
+			case LONG: {
+				long[] out = new long[values.length];
+				for (int i = 0; i < values.length; i++) out[i] = Math.round(values[i]);
+				valuesInNeededType = out;
+				break;
+			}
+			default:
+				throw new IllegalArgumentException("Unsupported data type for numeric write: " + dataType);
+		}
+
+	    ucar.ma2.Array array = ucar.ma2.Array.factory(dataType, sizeArray, valuesInNeededType);
 
 		//write data.
 		try {

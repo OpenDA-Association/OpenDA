@@ -3,7 +3,7 @@
 rem Setup bin. dir for openda.
 rem Script has to be run from the dir. containing the script.
 
-set OPENDADIR=%~dp0
+set OPENDADIR=%~dp0\..
 set PATH=%~dp0;%PATH%
 @echo OPENDADIR set to %OPENDADIR%
 

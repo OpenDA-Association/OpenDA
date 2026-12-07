@@ -1,7 +1,9 @@
 package org.openda.model_dflowfm;
 
 import org.openda.exchange.AbstractDataObject;
+import org.openda.exchange.dataobjects.NetcdfUtils;
 import org.openda.utils.generalJavaUtils.StringUtilities;
+import ucar.nc2.write.NetcdfFileFormat;
 
 import java.io.File;
 
@@ -15,6 +17,7 @@ public class DFlowFMPartitionedRestartFilesWrapper extends AbstractDataObject {
 
 	@Override
 	public void initialize(File workingDir, String[] arguments) {
+		String netcdfFormat = "NETCDF3";
 		for (String argument : arguments) {
 			String[] keyValue = StringUtilities.getKeyValuePair(argument);
 			if (keyValue == null) continue;
@@ -27,6 +30,9 @@ public class DFlowFMPartitionedRestartFilesWrapper extends AbstractDataObject {
 				case RUN_ID:
 					runId = value;
 					continue;
+				case NetcdfUtils.NETCDF_FORMAT:
+					netcdfFormat = value;
+					continue;
 				default:
 					throw new RuntimeException("Unknown key " + key + ". Please specify only " + NUMBER_OF_PARTITIONS + " and " + RUN_ID + " as key=value pair");
 			}
@@ -37,7 +43,7 @@ public class DFlowFMPartitionedRestartFilesWrapper extends AbstractDataObject {
 			String partition = StringUtilities.padLeft(String.valueOf(i), 4, '0');
 			String fileName = String.format("%s_%s_00000000_000000_rst.nc", runId, partition);
 			DFlowFMRestartFileWrapper dFlowFMRestartFileWrapper = new DFlowFMRestartFileWrapper();
-			dFlowFMRestartFileWrapper.initialize(workingDir, new String[]{fileName, "exchangeItemIdPostFix=_" + partition});
+			dFlowFMRestartFileWrapper.initialize(workingDir, new String[]{fileName, "exchangeItemIdPostFix=_" + partition, "ncformat=" + netcdfFormat});
 			String[] exchangeItemIDs = dFlowFMRestartFileWrapper.getExchangeItemIDs();
 			for (String exchangeItemID : exchangeItemIDs) {
 				DFlowFMExchangeItem dataObjectExchangeItem = (DFlowFMExchangeItem) dFlowFMRestartFileWrapper.getDataObjectExchangeItem(exchangeItemID);

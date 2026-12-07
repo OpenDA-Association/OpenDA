@@ -148,4 +148,10 @@ public class NetcdfDataObjectTest extends TestCase {
 		assertEquals(60336.333333333336, times[632]);
 		assertEquals("202401270800", TimeUtils.mjdToString(times[632]));
 	}
+
+	public void testRead2DNoise() {
+		NetcdfDataObject dataObject = new NetcdfDataObject();
+		dataObject.initialize(new File(this.testRunDataDir, "noise2D"), new String[]{"noise2d_out.nc", "true", "false"});
+		assertEquals(1, dataObject.getExchangeItemIDs().length);
+	}
 }

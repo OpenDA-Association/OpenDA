@@ -12,6 +12,7 @@
     <buildFile url="file://$PROJECT_DIR$/model_wflow/build_castor.xml" />
     <buildFile url="file://$PROJECT_DIR$/model_external_socket/build_castor.xml" />
     <buildFile url="file://$PROJECT_DIR$/model_external_socket/build.xml" />
+    <buildFile url="file://$PROJECT_DIR$/model_dflowfm_blackbox/build.xml" />
   </component>
   <component name="BuildJarProjectSettings">
     <option name="BUILD_JARS_ON_MAKE" value="false" />
@@ -389,7 +390,7 @@
       <SplitterProportionsDataImpl />
     </option>
   </component>
-  <component name="ProjectRootManager" version="2" languageLevel="JDK_1_8" project-jdk-name="corretto-11" project-jdk-type="JavaSDK">
+  <component name="ProjectRootManager" version="2" languageLevel="JDK_11" project-jdk-name="corretto-11" project-jdk-type="JavaSDK">
     <output url="file://$PROJECT_DIR$/classes" />
   </component>
   <component name="ResourceManagerContainer">
