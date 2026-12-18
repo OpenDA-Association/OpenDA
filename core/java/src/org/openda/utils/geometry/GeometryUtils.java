@@ -574,4 +574,37 @@ public class GeometryUtils {
 		}
 		return obsVectorArray;
 	}
+
+	/**
+	 * Parse a string with a list of numbers eg 1.0,2.0,3.0
+	 * or 1.0,2.0,...,10.0 for sequence with fixed steps
+	 * into a double[] array
+	 * @param valuesString String containing the double values
+	 * @return values as doubles
+	 */
+	public static double[] parseGridOneDim(String valuesString){
+		if(valuesString.equals("")){ //TODO add 0,5,...20
+			throw new RuntimeException("MapsNoisModelInstance: missing grid");
+		}
+		valuesString=valuesString.trim();
+		String parts[] = valuesString.split(",");
+		double[] result = null;
+		if(!valuesString.contains("...")){  // eg 1.0,2.0,3.0
+			int n=parts.length;
+			result = new double[n];
+			for(int j=0;j<n;j++){
+				result[j]=Double.parseDouble(parts[j]);
+			}
+		}else{
+			double start = Double.parseDouble(parts[0]);
+			double step = Double.parseDouble(parts[1])-start;
+			double stop = Double.parseDouble(parts[3]);
+			int n=(int)Math.round((stop-start)/step)+1;
+			result = new double[n];
+			for(int i=0;i<n;i++){
+				result[i]=start+i*step;
+			}
+		}
+		return result;
+	}
 }
