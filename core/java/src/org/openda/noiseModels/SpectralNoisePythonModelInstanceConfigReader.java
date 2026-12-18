@@ -23,9 +23,8 @@ package org.openda.noiseModels;
 import org.openda.core.io.castorgenerated.NoiseGridXML;
 import org.openda.core.io.castorgenerated.NoiseItemXML;
 import org.openda.core.io.castorgenerated.SpectralNoisePythonModelConfigXML;
-import org.openda.core.io.castorgenerated.types.SmoothnessEnumeration;
-import org.openda.core.io.castorgenerated.types.TimeCorrelationScaleUnitXML;
 import org.openda.exchange.timeseries.TimeUtils;
+import org.openda.utils.geometry.GeometryUtils;
 import org.openda.utils.io.CastorUtils;
 
 import java.io.BufferedWriter;
@@ -45,6 +44,8 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 	private static final String[] SMOOTHNESS_VALUES = {"rough", "moderate", "smooth", "extraSmooth"};
 	private static final String[] TIME_SCALE_UNITS = {"days", "hours", "minutes", "seconds"};
 	private static final String[] HORIZONTAL_SCALE_UNITS = {"cm", "m", "km"};
+	private double initialValue;
+	private String id;
 
 	private String startTime;
 	private String stopTime;
@@ -62,6 +63,16 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 	private double spaceCorrelationScale;
 	private String spaceCorrelationScaleUnit;
 	private double standardDeviation;
+	private double[] xArray;
+	private double[] yArray;
+
+	public String getId() {
+		return id;
+	}
+
+	public double getInitialValue() {
+		return initialValue;
+	}
 
 	public String getStartTime() {
 		return startTime;
@@ -127,12 +138,20 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 		return standardDeviation;
 	}
 
+	public double[] getXArray() {
+		return xArray;
+	}
+
+	public double[] getYArray() {
+		return yArray;
+	}
+
 	public SpectralNoisePythonModelInstanceConfigReader(File configFile) {
 		if (configFile == null) {
 			throw new IllegalArgumentException("Configuration file must not be null");
 		}
 		SpectralNoisePythonModelConfigXML parsedConfig = (SpectralNoisePythonModelConfigXML) CastorUtils.parse(configFile, SpectralNoisePythonModelConfigXML.class);
-		int noiseItemCount = parsedConfig.getNoiseItemCount();
+		//int noiseItemCount = parsedConfig.getNoiseItemCount();
 
 		String[] dateTimes = parsedConfig.getSimulationTimespan().getContent().split(",");
 		long tFirstMillis;
@@ -157,60 +176,72 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 		}
 		long tStepMillies = tSecondMillis - tFirstMillis;
 
-		for (int i = 0; i < noiseItemCount; i++) {
-			NoiseItemXML noiseItem = parsedConfig.getNoiseItem(i);
-			timeSmoothness = noiseItem.getTimeSmoothness().toString();
-			spaceSmoothness = noiseItem.getSpaceSmoothness().toString();
-			NoiseGridXML grid = noiseItem.getGrid();
-			String x = grid.getX();
-			String[] partsX = x.split(",");
-			String y = grid.getY();
-			String[] partsY = y.split(",");
 
-			startLongitude = Double.parseDouble(partsX[0]);
-			dx = Double.parseDouble(partsX[1]) - startLongitude;
-			stopLongitude = Double.parseDouble(partsX[3]);
+		NoiseItemXML noiseItem = parsedConfig.getNoiseItem();
+		id = noiseItem.getId();
+		timeSmoothness = noiseItem.getTimeSmoothness().toString();
+		spaceSmoothness = noiseItem.getSpaceSmoothness().toString();
+		initialValue = noiseItem.getInitialValue();
+		NoiseGridXML grid = noiseItem.getGrid();
+		String xValuesString = grid.getX();
+		String[] partsX = xValuesString.split(",");
+		String yValuesString = grid.getY();
+		String[] partsY = yValuesString.split(",");
 
-			startLatitude = Double.parseDouble(partsY[0]);
-			dy = Double.parseDouble(partsY[1]) - startLatitude;
-			stopLatitude = Double.parseDouble(partsY[3]);
+		try {
+			this.xArray = GeometryUtils.parseGridOneDim(xValuesString);
+		} catch (Exception e) {
+			throw new RuntimeException("Problems parsing x-grid");
+		}
+		try {
+			this.yArray = GeometryUtils.parseGridOneDim(yValuesString);
+		} catch (Exception e) {
+			throw new RuntimeException("Problems parsing y-grid");
+		}
 
-			timeCorrelationScale = noiseItem.getTimeCorrelationScale();
-			timeCorrelationScaleUnit = noiseItem.getTimeCorrelationScaleUnit().toString();
+		startLongitude = Double.parseDouble(partsX[0]);
+		dx = Double.parseDouble(partsX[1]) - startLongitude;
+		stopLongitude = Double.parseDouble(partsX[3]);
 
-			spaceCorrelationScale = noiseItem.getHorizontalCorrelationScale();
-			spaceCorrelationScaleUnit = noiseItem.getHorizontalCorrelationScaleUnit().toString();
+		startLatitude = Double.parseDouble(partsY[0]);
+		dy = Double.parseDouble(partsY[1]) - startLatitude;
+		stopLatitude = Double.parseDouble(partsY[3]);
 
-			standardDeviation = noiseItem.getStandardDeviation();
-			startTime = dateTimes[0];
-			stopTime = dateTimes[3];
-			dt = tStepMillies;
+		timeCorrelationScale = noiseItem.getTimeCorrelationScale();
+		timeCorrelationScaleUnit = noiseItem.getTimeCorrelationScaleUnit().toString();
 
-			Path output = configFile.toPath().resolveSibling("spectral-noise.ini");
+		spaceCorrelationScale = noiseItem.getHorizontalCorrelationScale();
+		spaceCorrelationScaleUnit = noiseItem.getHorizontalCorrelationScaleUnit().toString();
 
-			try (BufferedWriter writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8)) {
-				//writer.write("[simulation]\n");
-				writer.write("start_time=" + startTime + "\n");
-				writer.write("stop_time=" + stopTime + "\n");
-				writer.write("dt=" + dt + "\n\n");// TODO convert to millies
+		standardDeviation = noiseItem.getStandardDeviation();
+		startTime = dateTimes[0];
+		stopTime = dateTimes[3];
+		dt = tStepMillies;
 
-				//writer.write("[noiseItem" + i + "]\n");
-				writer.write("start_longitude=" + startLongitude + "\n");
-				writer.write("dx=" + dx + "\n");
-				writer.write("stop_longitude=" + stopLongitude + "\n");
-				writer.write("start_latitude=" + startLatitude + "\n");
-				writer.write("dy=" + dy + "\n");
-				writer.write("stop_latitude=" + stopLatitude + "\n");
-				writer.write("time_smoothness=" + timeSmoothness + "\n");
-				writer.write("space_smoothness=" + spaceSmoothness + "\n");
-				writer.write("time_correlation_scale=" + timeCorrelationScale + "\n");
-				writer.write("time_correlation_scale_unit=" + timeCorrelationScaleUnit + "\n");
-				writer.write("space_correlation_scale=" + spaceCorrelationScale + "\n");
-				writer.write("space_correlation_scale_unit=" + spaceCorrelationScaleUnit + "\n");
-				writer.write("standard_deviation=" + standardDeviation + "\n\n");
-			} catch (IOException e) {
-				throw new RuntimeException("Could not write INI file: " + output, e);
-			}
+		Path output = configFile.toPath().resolveSibling("spectral-noise.ini");
+
+		try (BufferedWriter writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8)) {
+			//writer.write("[simulation]\n");
+			writer.write("start_time=" + startTime + "\n");
+			writer.write("stop_time=" + stopTime + "\n");
+			writer.write("dt=" + dt + "\n\n");// TODO convert to millies
+
+			//writer.write("[noiseItem" + i + "]\n");
+			writer.write("start_longitude=" + startLongitude + "\n");
+			writer.write("dx=" + dx + "\n");
+			writer.write("stop_longitude=" + stopLongitude + "\n");
+			writer.write("start_latitude=" + startLatitude + "\n");
+			writer.write("dy=" + dy + "\n");
+			writer.write("stop_latitude=" + stopLatitude + "\n");
+			writer.write("time_smoothness=" + timeSmoothness + "\n");
+			writer.write("space_smoothness=" + spaceSmoothness + "\n");
+			writer.write("time_correlation_scale=" + timeCorrelationScale + "\n");
+			writer.write("time_correlation_scale_unit=" + timeCorrelationScaleUnit + "\n");
+			writer.write("space_correlation_scale=" + spaceCorrelationScale + "\n");
+			writer.write("space_correlation_scale_unit=" + spaceCorrelationScaleUnit + "\n");
+			writer.write("standard_deviation=" + standardDeviation + "\n\n");
+		} catch (IOException e) {
+			throw new RuntimeException("Could not write INI file: " + output, e);
 		}
 	}
 }

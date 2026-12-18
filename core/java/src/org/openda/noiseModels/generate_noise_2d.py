@@ -1,15 +1,23 @@
-"""Generate 2D noise from noise2d_config.ini in the current directory.
+"""Generate 2D noise from a configuration file.
 
+Pass the configuration path as an optional argument; it defaults to
+noise2d_config.ini in the current directory. Relative configuration paths are
+resolved against the current directory; relative input and output filenames
+are resolved against the configuration file's directory.
 The configuration may be sectionless or use a [noise] section. Values may be
-quoted and relative filenames are resolved against the current directory.
+quoted.
 All model settings are required except initial_noise_file, which defaults to
 None, and output_noise_file, which defaults to noise2d.nc. Existing output
 files are overwritten with a warning. Set generate_figure to True to display a
 figure; it defaults to False.
+When run as a script, prints the Python executable, script, and configuration
+paths at startup.
 """
 
+import argparse
 import configparser
 from pathlib import Path
+import sys
 
 import matern_openda_2d_spectral as model
 
@@ -94,14 +102,18 @@ def load_configuration(filename="noise2d_config.ini"):
     return settings
 
 
-def run(filename="noise2d_config.ini"):
+def run(filename="noise2d_config.ini", seed=None, initial_seed=None):
     settings = load_configuration(filename)
     generate_figure = settings.pop("generate_figure")
+    config_directory = Path(filename).resolve().parent
+    for name in ("initial_noise_file", "output_noise_file"):
+        if settings[name] is not None:
+            settings[name] = str(config_directory / settings[name])
     original_settings = {name: getattr(model, name) for name in settings}
     try:
         for name, value in settings.items():
             setattr(model, name, value)
-        result = model.generate_noise()
+        result = model.generate_noise(seed_override=seed, initial_seed_override=initial_seed)
         times, _, longitudes, latitudes, fields = result
         model.write_noise(
             settings["output_noise_file"], times, longitudes, latitudes, fields,
@@ -116,4 +128,27 @@ def run(filename="noise2d_config.ini"):
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "config",
+        nargs="?",
+        default="noise2d_config.ini",
+        help="configuration file path (default: noise2d_config.ini)",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="random seed for reproducible noise generation (default: use seed from configuration)",
+    )
+    parser.add_argument(
+        "--initial-seed",
+        type=int,
+        default=None,
+        help="random seed for generating initial condition with spatial covariance (default: use initial_value from configuration)",
+    )
+    args = parser.parse_args()
+    print(f"Python executable: {sys.executable}", flush=True)
+    print(f"Script: {Path(__file__).resolve()}", flush=True)
+    print(f"Configuration: {Path(args.config).resolve()}", flush=True)
+    run(args.config, seed=args.seed, initial_seed=args.initial_seed)

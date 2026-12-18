@@ -182,6 +182,7 @@ def generate_noise(
     run_stop=None,
     initial_noise_file_override=_USE_SETTINGS,
     initial_value_override=None,
+    initial_seed_override=None,
     seed_override=None,
     forecast_override=None,
 ):
@@ -192,6 +193,7 @@ def generate_noise(
         if initial_noise_file_override is _USE_SETTINGS
         else initial_noise_file_override
     )
+    run_initial_seed = initial_seed_override
     run_seed = seed_number if seed_override is None else seed_override
     run_forecast = forecast if forecast_override is None else forecast_override
     time_units = {
@@ -278,16 +280,59 @@ def generate_noise(
         int(np.floor((stop_latitude - start_latitude) / step_y)) + 1
     ) * step_y
     nt, ny, nx = len(times), len(latitudes), len(longitudes)
-    if run_initial_file is None:
-        initial = run_initial_value
-    else:
-        initial = read_initial_noise(run_initial_file, start, longitudes, latitudes)
-
+    
+    # Calculate grid spacing in km (needed for initial seed generation)
     km_per_degree = np.pi * 6371.0088 / 180
     dx_km = step_x * km_per_degree * np.cos(
         np.deg2rad((start_latitude + stop_latitude) / 2)
     )
     dy_km = step_y * km_per_degree
+    
+    if run_initial_seed is not None and run_initial_file is None:
+        # Generate random initial field with correct spatial covariance
+        rng_init = np.random.default_rng(int(run_initial_seed))
+        
+        # Use same spatial FFT approach as main noise generation
+        spatial_refinement = 2
+        fft_dx = dx_km / spatial_refinement
+        fft_dy = dy_km / spatial_refinement
+        size_x_minimum = max(
+            2 * spatial_refinement * nx,
+            int(np.ceil(20 * rho_space / fft_dx)),
+        )
+        size_y_minimum = max(
+            2 * spatial_refinement * ny,
+            int(np.ceil(20 * rho_space / fft_dy)),
+        )
+        size_x = 1 << (size_x_minimum - 1).bit_length()
+        size_y = 1 << (size_y_minimum - 1).bit_length()
+
+        kx = 2 * np.pi * np.fft.rfftfreq(size_x, d=fft_dx)
+        ky = 2 * np.pi * np.fft.fftfreq(size_y, d=fft_dy)
+        k_squared = ky[:, None] ** 2 + kx[None, :] ** 2
+        spatial_density = _matern_spectral_density_2d(
+            k_squared, space_p, rho_space
+        )
+        spatial_power = (2 * np.pi) ** 2 * spatial_density / (fft_dx * fft_dy)
+        spatial_variance = np.fft.irfft2(spatial_power, s=(size_y, size_x))[0, 0]
+        spatial_power /= spatial_variance
+
+        # Generate random white noise and filter with spatial correlation
+        white = rng_init.standard_normal((size_y, size_x))
+        spatial_spectrum = np.fft.rfft2(white)
+        initial_field = np.fft.irfft2(
+            spatial_spectrum * np.sqrt(spatial_power),
+            s=(size_y, size_x),
+        )
+        initial = standard_deviation * initial_field[
+            : spatial_refinement * ny : spatial_refinement,
+            : spatial_refinement * nx : spatial_refinement,
+        ]
+    elif run_initial_file is None:
+        initial = run_initial_value
+    else:
+        initial = read_initial_noise(run_initial_file, start, longitudes, latitudes)
+
     rng = np.random.default_rng(int(run_seed))
 
     temporal_refinement = 4
