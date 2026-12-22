@@ -1,14 +1,16 @@
 package org.openda.noiseModels;
 
 import org.openda.blackbox.config.BBUtils;
-import org.openda.exchange.ArrayExchangeItem;
 import org.openda.exchange.dataobjects.NetcdfDataObject;
+import org.openda.exchange.dataobjects.NetcdfUtils;
+import org.openda.exchange.timeseries.TimeUtils;
 import org.openda.interfaces.*;
 import org.openda.utils.*;
 import org.openda.utils.io.FileBasedModelState;
 
 import java.io.*;
-import java.util.Arrays;
+import java.nio.file.Path;
+import java.text.ParseException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -25,6 +27,19 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 	protected boolean saveStateToFile = false;
 	protected java.util.Vector<String> stochParNames = new java.util.Vector<String>();
 	protected StochVector stochPars = null;
+	protected ITime timeHorizon = null;
+	private SpectralNoisePythonModelInstanceConfigReader config;
+	private NetcdfDataObject noiseDataObject;
+	private final File pathtoPythonScript = new File("c:\\openda\\master\\public\\core\\java\\src\\org\\openda\\noiseModels\\generate_noise_2d.py");;
+
+	public FourierTransformPythonNoiseModelInstance() {
+	}
+
+	public FourierTransformPythonNoiseModelInstance(ITime timeHorizon) {
+		if (timeHorizon != null) {
+			this.timeHorizon = new Time(timeHorizon);
+		}
+	}
 
 	// Configuration
 	protected File workingDir = null;
@@ -155,15 +170,24 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 
 	@Override
 	public void compute(ITime targetTime) {
+		System.out.println("FourierTransformPythonNoiseModelInstance.compute: currentTime=" + t);
+		System.out.println("FourierTransformPythonNoiseModelInstance.compute: targetTime=" + targetTime);
+		double endTime = targetTime.getMJD();
+		timeHorizon = new Time(t, endTime);
+		System.out.println("FourierTransformPythonNoiseModelInstance.compute: timehorizon=" + timeHorizon);
+		config.setTimeHorizon(timeHorizon);
+		Path path = new File(this.workingDir, "noise2d_config.ini").toPath();
+		config.writeNoiseIni(path, "noise2d.nc");
+		noiseDataObject.finish();
 		try {
-			IGridTimeSeriesExchangeItem exchangeItem = getExchangeItemFromPythonRun();
-			double[] times = exchangeItem.getTimes();
-			int index = Arrays.binarySearch(times, targetTime.getMJD());
-			double[] newValues = exchangeItem.getValuesAsDoublesForSingleTimeIndex(index);
-			state.setValues(newValues);
+			noiseDataObject = new NetcdfDataObject();
+			IGridTimeSeriesExchangeItem exchangeItem = getExchangeItemFromPythonRun(path, noiseDataObject);
+			outputSeries.put(exchangeItem.getId(), exchangeItem);
+			state.setValues(exchangeItem.getValuesAsDoublesForSingleTimeIndex(exchangeItem.getTimes().length - 1));
 		} catch (IOException | InterruptedException e) {
 			throw new RuntimeException(e);
 		}
+		t = endTime;
 	}
 
 	@Override
@@ -344,12 +368,36 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 		this.workingDir = workingDir;
 		this.configString = arguments[0];
 		// This already writes to file
-		SpectralNoisePythonModelInstanceConfigReader config = new SpectralNoisePythonModelInstanceConfigReader(new File(this.workingDir, this.configString));
-		System.out.println("FourierTransformPythonNoiseModelInstance.initialize: Configuration read from " + new File(this.workingDir, this.configString).getAbsolutePath());
-		System.out.println("Config? Config! Config: " + config);
+		config = new SpectralNoisePythonModelInstanceConfigReader(new File(this.workingDir, this.configString));
+
+		// Time settings from the config; start/stop/step from an external timeHorizon take precedence (as in MapsNoiseModelInstance)
+		double startTime;
+		double endTime;
+		double incrementTime;
+		try {
+			startTime = TimeUtils.date2Mjd(config.getStartTime());
+			endTime = TimeUtils.date2Mjd(config.getStopTime());
+		} catch (ParseException e) {
+			throw new RuntimeException("Problem parsing start/stop time from " + this.configString, e);
+		}
+		incrementTime = config.getDt() / (24.0 * 60.0 * 60.0 * 1000.0); // dt is in milliseconds
+
+		this.pars.put("t_start", startTime);
+		this.pars.put("t_step", incrementTime);
+		this.pars.put("t_stop", endTime);
+		this.t = timeHorizon.getBeginTime().getMJD();
+		this.timeStep = 0;
+
+		System.out.println("FourierTransformPythonNoiseModelInstance.initialize: timehorizon=" + timeHorizon);
+		config.setTimeHorizon(timeHorizon); // set time horizon in config reader for later use in getExchangeItemFromPythonRun()
+		Path path = new File(this.workingDir, "noise2d_config.ini").toPath();
+		config.writeNoiseIni(path, "None"); // write noise ini file for python script
 		// Read x and y like MapsNoiseModel
 		try {
-			IGridTimeSeriesExchangeItem exchangeItemFromPythonRun = getExchangeItemFromPythonRun();
+			noiseDataObject = new NetcdfDataObject();
+			IGridTimeSeriesExchangeItem exchangeItemFromPythonRun = getExchangeItemFromPythonRun(path, noiseDataObject);
+			ITimeInfo timeInfo = exchangeItemFromPythonRun.getTimeInfo();
+			System.out.println("FourierTransformPythonNoiseModelInstance.initialize: Time info from exchange item: " + timeInfo);
 			outputSeries.put(exchangeItemFromPythonRun.getId(), exchangeItemFromPythonRun);
 			double[] x = config.getXArray();
 			double[] y = config.getYArray();
@@ -358,7 +406,7 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 			TreeVector statePart = new TreeVector("state", new Vector(x.length * y.length), y.length, x.length);
 			this.initialValues.put(config.getId(), initialValue);
 			//exchangeItemFromPythonRun.setValues(initialValue);
-			statePart.setValues(exchangeItemFromPythonRun.getValuesAsDoublesForSingleTimeIndex(0));// TODO is it needed to look up start time?
+			statePart.setValues(exchangeItemFromPythonRun.getValuesAsDoublesForSingleTimeIndex(0));
 			this.state = new TreeVector("state");
 			this.state.addChild(statePart);
 		} catch (IOException | InterruptedException e) {
@@ -368,22 +416,22 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 
 	}
 
-	public static void main(String[] args) {
+/*	public static void main(String[] args) {
 		try {
 			//File pathtoPythonScript = new File("C:\\openda\\featureBranchAlpha\\public\\core\\java\\src\\org\\openda\\noiseModels\\generate_noise_2d.py");
-			IExchangeItem exchangeItem = getExchangeItemFromPythonRun();
+			Path path = new File(this.workingDir, "noise2d_config.ini").toPath();
+			IExchangeItem exchangeItem = getExchangeItemFromPythonRun(path);
 			double[] newValues = exchangeItem.getValuesAsDoubles();
 			System.out.println("New values from NetCDF: " + java.util.Arrays.toString(newValues));
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
-	}
+	}*/
 
-	private static IGridTimeSeriesExchangeItem getExchangeItemFromPythonRun() throws IOException, InterruptedException {
-		File pathtoPythonScript = new File("c:\\openda\\master\\public\\core\\java\\src\\org\\openda\\noiseModels\\generate_noise_2d.py");
-		File runDirectory = pathtoPythonScript.getParentFile();
-		Process process = new ProcessBuilder("python", pathtoPythonScript.getAbsolutePath())
-			.directory(runDirectory)
+	private IGridTimeSeriesExchangeItem getExchangeItemFromPythonRun(Path path, NetcdfDataObject noiseDataObject) throws IOException, InterruptedException {
+		File runDir = path.getParent().toFile();
+		Process process = new ProcessBuilder("python", pathtoPythonScript.getAbsolutePath(), path.toAbsolutePath().toString())
+			.directory(runDir)
 			.redirectErrorStream(true)
 			.start();
 
@@ -393,8 +441,7 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 		System.out.println(output);
 		System.out.println("Exit code: " + exitCode);
 
-		NetcdfDataObject noiseDataObject = new NetcdfDataObject();
-		noiseDataObject.initialize(runDirectory, new String[]{"noise2d_out.nc", "true", "false"});
+		noiseDataObject.initialize(runDir, new String[]{"noise2d.nc", "true", "false", NetcdfUtils.NETCDF_FORMAT + "=NETCDF4"});
 		return (IGridTimeSeriesExchangeItem) noiseDataObject.getDataObjectExchangeItem("noise");
 	}
 }

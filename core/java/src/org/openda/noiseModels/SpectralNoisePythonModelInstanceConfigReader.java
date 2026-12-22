@@ -24,6 +24,7 @@ import org.openda.core.io.castorgenerated.NoiseGridXML;
 import org.openda.core.io.castorgenerated.NoiseItemXML;
 import org.openda.core.io.castorgenerated.SpectralNoisePythonModelConfigXML;
 import org.openda.exchange.timeseries.TimeUtils;
+import org.openda.interfaces.ITime;
 import org.openda.utils.geometry.GeometryUtils;
 import org.openda.utils.io.CastorUtils;
 
@@ -65,6 +66,7 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 	private double standardDeviation;
 	private double[] xArray;
 	private double[] yArray;
+	private ITime timeHorizon;
 
 	public String getId() {
 		return id;
@@ -216,17 +218,22 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 		standardDeviation = noiseItem.getStandardDeviation();
 		startTime = dateTimes[0];
 		stopTime = dateTimes[3];
-		dt = tStepMillies;
+		dt = tStepMillies / 1000 / 60; // convert to minutes
 
-		Path output = configFile.toPath().resolveSibling("spectral-noise.ini");
+		//writeNoiseIni(configFile.toPath().resolveSibling("spectral-noise.ini"));
+	}
+
+	public void writeNoiseIni(Path output, String initialNoiseFileName) {
 
 		try (BufferedWriter writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8)) {
 			//writer.write("[simulation]\n");
-			writer.write("start_time=" + startTime + "\n");
-			writer.write("stop_time=" + stopTime + "\n");
-			writer.write("dt=" + dt + "\n\n");// TODO convert to millies
+			writer.write(String.format("initial_noise_file = %s\n", initialNoiseFileName));
+			writer.write("start_time=" + TimeUtils.mjdToString(timeHorizon.getBeginTime().getMJD()) + "\n");
+			writer.write("stop_time=" + TimeUtils.mjdToString(timeHorizon.getEndTime().getMJD()) + "\n");
+			writer.write("dt=" + dt + "\n\n");
 
 			//writer.write("[noiseItem" + i + "]\n");
+			writer.write("forecast=" + false + "\n");
 			writer.write("start_longitude=" + startLongitude + "\n");
 			writer.write("dx=" + dx + "\n");
 			writer.write("stop_longitude=" + stopLongitude + "\n");
@@ -243,5 +250,9 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 		} catch (IOException e) {
 			throw new RuntimeException("Could not write INI file: " + output, e);
 		}
+	}
+
+	public void setTimeHorizon(ITime timeHorizon) {
+		this.timeHorizon = timeHorizon;
 	}
 }

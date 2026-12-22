@@ -19,9 +19,11 @@
 */
 package org.openda.noiseModels;
 
+import org.openda.blackbox.interfaces.ITimeHorizonConsumer;
 import org.openda.interfaces.IStochModelFactory;
 import org.openda.interfaces.IStochModelInstance;
 import org.openda.interfaces.IStochModelPostProcessor;
+import org.openda.interfaces.ITime;
 
 import java.io.File;
 
@@ -30,9 +32,14 @@ import java.io.File;
  * Python based spectral (Fourier transform) noise model. The configuration is
  * described by spectralNoisePythonModelInstance.xsd.
  */
-public class SpectralPythonNoiseModelFactory implements IStochModelFactory {
+public class SpectralPythonNoiseModelFactory implements IStochModelFactory, ITimeHorizonConsumer {
 	protected File workingDir = null;
 	protected String[] arguments = null;
+	protected ITime timeHorizon = null;
+
+	public void setTimeHorizon(ITime timeHorizon) {
+		this.timeHorizon = timeHorizon;
+	}
 
 	public void initialize(File workingDir, String[] arguments) {
 		this.workingDir = workingDir;
@@ -40,7 +47,7 @@ public class SpectralPythonNoiseModelFactory implements IStochModelFactory {
 	}
 
 	public IStochModelInstance getInstance(OutputLevel outputLevel) {
-		FourierTransformPythonNoiseModelInstance result = new FourierTransformPythonNoiseModelInstance();
+		FourierTransformPythonNoiseModelInstance result = new FourierTransformPythonNoiseModelInstance(this.timeHorizon);
 		result.initialize(this.workingDir, this.arguments);
 		return result;
 	}
