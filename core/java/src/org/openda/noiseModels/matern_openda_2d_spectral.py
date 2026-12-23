@@ -23,7 +23,7 @@ start_time = "200612020000"
 stop_time = "200612040000"
 standard_deviation = 0.03
 initial_value = 0.1  # Scalar or "random"
-forecast = False
+autoNoise = False
 seed_number = None
 
 # Optional NetCDF filenames; None disables the corresponding operation.
@@ -184,7 +184,7 @@ def generate_noise(
     initial_value_override=None,
     initial_seed_override=None,
     seed_override=None,
-    forecast_override=None,
+    autoNoise_override=None,
 ):
     """Generate a field using the module settings, with optional per-run overrides."""
     run_initial_value = initial_value if initial_value_override is None else initial_value_override
@@ -195,7 +195,7 @@ def generate_noise(
     )
     run_initial_seed = initial_seed_override
     run_seed = seed_number if seed_override is None else seed_override
-    run_forecast = forecast if forecast_override is None else forecast_override
+    run_autoNoise = autoNoise if autoNoise_override is None else autoNoise_override
     time_units = {
         "second": 1 / 60,
         "seconds": 1 / 60,
@@ -270,8 +270,8 @@ def generate_noise(
         raise ValueError("run_start and run_stop must be timezone-naive")
     if stop < start:
         raise ValueError("stop_time must not precede start_time")
-    if not isinstance(run_forecast, bool):
-        raise ValueError("forecast must be True or False")
+    if not isinstance(run_autoNoise, bool):
+        raise ValueError("autoNoise must be True or False")
 
     elapsed_minutes = (
         np.arange(int(np.floor((stop - start).total_seconds() / 60 / step_t)) + 1)
@@ -377,7 +377,7 @@ def generate_noise(
     # Normalize the temporal power spectrum by the zero-lag covariance to ensure unit variance.
     temporal_power /= temporal_covariance[0]
 
-    if run_forecast:
+    if not run_autoNoise:
         fields = np.broadcast_to(
             initial * temporal_correlation[:, None, None], (nt, ny, nx)
         ).copy()
@@ -494,7 +494,7 @@ def plot_noise(times, elapsed_minutes, longitudes, latitudes, fields):
     for ax in axes.flat[len(indices) :]:
         ax.set_visible(False)
     fig.colorbar(image, ax=list(axes.flat[: len(indices)]), label="Noise")
-    mode = "forecast" if forecast else "noise"
+    mode = "autoNoise" if autoNoise else "initial-only"
     fig.suptitle(
         f"Matérn space-time {mode}: time smoothness={time_smoothness}, "
         f"space smoothness={space_smoothness} (spectral method)"

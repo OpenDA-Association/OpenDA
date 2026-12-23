@@ -36,6 +36,7 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 	protected ITime timeHorizon = null;
 	private SpectralNoisePythonModelInstanceConfigReader config;
 	private NetcdfDataObject noiseDataObject;
+	private boolean autoNoise;
 
 	public FourierTransformPythonNoiseModelInstance(ITime timeHorizon) {
 		if (timeHorizon != null) {
@@ -129,8 +130,8 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 	}
 
 	@Override
-	public void setAutomaticNoiseGeneration(boolean value) {
-
+	public void setAutomaticNoiseGeneration(boolean autoNoise) {
+		this.autoNoise = autoNoise;
 	}
 
 	@Override
@@ -179,7 +180,7 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 		System.out.println("FourierTransformPythonNoiseModelInstance.compute: timehorizon=" + timeHorizon);
 		config.setTimeHorizon(timeHorizon);
 		Path path = new File(this.workingDir, "noise2d_config.ini").toPath();
-		config.writeNoiseIni(path, NOISE_INPUT_FILE_NAME);
+		config.writeNoiseIni(path, NOISE_INPUT_FILE_NAME, autoNoise);
 		noiseDataObject.finish();
 		try {
 			noiseDataObject = new NetcdfDataObject();
@@ -401,7 +402,7 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 		System.out.println("FourierTransformPythonNoiseModelInstance.initialize: timehorizon=" + timeHorizon);
 		config.setTimeHorizon(timeHorizon); // set time horizon in config reader for later use in getExchangeItemFromPythonRun()
 		Path path = new File(this.workingDir, "noise2d_config.ini").toPath();
-		config.writeNoiseIni(path, "None"); // write noise ini file for python script
+		config.writeNoiseIni(path, "None", autoNoise); // write noise ini file for python script
 		// Read x and y like MapsNoiseModel
 		try {
 			noiseDataObject = new NetcdfDataObject();

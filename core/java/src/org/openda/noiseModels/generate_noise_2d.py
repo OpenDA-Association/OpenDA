@@ -33,7 +33,7 @@ _SETTING_TYPES = {
     "standard_deviation": float,
     "seed_number": int,
     "initial_value": str,
-    "forecast": bool,
+    "autoNoise": bool,
     "time_correlation_scale": float,
     "time_correlation_scale_unit": str,
     "space_correlation_scale": float,
@@ -69,13 +69,15 @@ def load_configuration(filename="noise2d_config.ini"):
     if parser.sections() != ["noise"]:
         raise ValueError("Configuration must contain only a [noise] section")
     section = parser["noise"]
-    unknown = set(section) - _SETTING_TYPES.keys()
+    setting_names = {name.lower() for name in _SETTING_TYPES}
+    unknown = set(section) - setting_names
     if unknown:
         raise ValueError(f"Unknown configuration settings: {', '.join(sorted(unknown))}")
 
     settings = {}
     for name, value_type in _SETTING_TYPES.items():
-        if name not in section:
+        option_name = name.lower()
+        if option_name not in section:
             if name == "initial_noise_file":
                 settings[name] = None
                 continue
@@ -92,7 +94,7 @@ def load_configuration(filename="noise2d_config.ini"):
                 settings[name] = False
                 continue
             raise ValueError(f"Missing required configuration setting: {name}")
-        value = section[name].strip()
+        value = section[option_name].strip()
         if value and value[0] in ("'", '"'):
             if len(value) < 2 or value[-1] != value[0]:
                 raise ValueError(f"Unmatched quote in configuration setting: {name}")

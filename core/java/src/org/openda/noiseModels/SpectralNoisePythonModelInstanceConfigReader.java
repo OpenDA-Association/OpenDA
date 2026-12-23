@@ -224,7 +224,7 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 		//writeNoiseIni(configFile.toPath().resolveSibling("spectral-noise.ini"));
 	}
 
-	public void writeNoiseIni(Path output, String initialNoiseFileName) {
+	public void writeNoiseIni(Path output, String initialNoiseFileName, boolean autoNoise) {
 
 		try (BufferedWriter writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8)) {
 			//writer.write("[simulation]\n");
@@ -234,7 +234,7 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 			writer.write("dt=" + dt + "\n\n");
 
 			//writer.write("[noiseItem" + i + "]\n");
-			writer.write("forecast=" + false + "\n");
+			writer.write("autoNoise=" + autoNoise + "\n");
 			writer.write("start_longitude=" + startLongitude + "\n");
 			writer.write("dx=" + dx + "\n");
 			writer.write("stop_longitude=" + stopLongitude + "\n");
