@@ -22,9 +22,9 @@ dt = 20  # minutes
 start_time = "200612020000"
 stop_time = "200612040000"
 standard_deviation = 0.03
-initial_value = 0.1
+initial_value = 0.1  # Scalar or "random"
 forecast = False
-seed_number = 42
+seed_number = None
 
 # Optional NetCDF filenames; None disables the corresponding operation.
 # Input replaces initial_value with the field at start_time.
@@ -222,16 +222,21 @@ def generate_noise(
     }
 
     step_t, step_x, step_y = float(dt), float(dx), float(dy)
+    initial_is_random = (
+        isinstance(run_initial_value, str)
+        and run_initial_value.lower() == "random"
+    )
     values = (
         start_longitude,
         stop_longitude,
         start_latitude,
         stop_latitude,
         standard_deviation,
-        run_initial_value,
     )
     if not all(np.isfinite(float(value)) for value in values):
         raise ValueError("Grid bounds and noise values must be finite")
+    if not initial_is_random and not np.isfinite(float(run_initial_value)):
+        raise ValueError("initial_value must be finite or 'random'")
     if not all(np.isfinite(step) and step > 0 for step in (step_t, step_x, step_y)):
         raise ValueError("Grid steps must be finite and positive")
     if standard_deviation < 0:
@@ -288,9 +293,13 @@ def generate_noise(
     )
     dy_km = step_y * km_per_degree
     
-    if run_initial_seed is not None and run_initial_file is None:
+    if run_initial_file is None and initial_is_random:
         # Generate random initial field with correct spatial covariance
-        rng_init = np.random.default_rng(int(run_initial_seed))
+        if run_initial_seed is not None:
+            initial_seed = int(run_initial_seed)
+        else:
+            initial_seed = run_seed
+        rng_init = np.random.default_rng(initial_seed)
         
         # Use same spatial FFT approach as main noise generation
         spatial_refinement = 2
@@ -329,30 +338,43 @@ def generate_noise(
             : spatial_refinement * nx : spatial_refinement,
         ]
     elif run_initial_file is None:
+        if run_initial_seed is not None:
+            raise ValueError(
+                "initial_seed_override requires initial_value='random' "
+                "when initial_noise_file is not specified"
+            )
         initial = run_initial_value
     else:
         initial = read_initial_noise(run_initial_file, start, longitudes, latitudes)
 
-    rng = np.random.default_rng(int(run_seed))
+    rng = np.random.default_rng(run_seed)
 
+    # Introduce temporal_refinement to include more of the Matérn spectrum's high-frequency components (Nyquist frequency).
+    # The larger temporal_refinement, the more high-frequency temporal components are captured, but it increases computational cost.
+    # It is not tested as an optimal value, but we start with 4.
+    # Factors 2 and 20 are introduced in determining the temporal_size_minimum, to do padding to reduce wrap-around effects in the output of FFT.
     temporal_refinement = 4
     fft_dt = step_t / temporal_refinement
     temporal_size_minimum = max(
         2 * temporal_refinement * nt,
         int(np.ceil(20 * rho_t / fft_dt)),
     )
+    # Round temporal_size_minimum up to the next power of 2 for efficient FFT computation.
     temporal_size = 1 << (temporal_size_minimum - 1).bit_length()
     omega_t = 2 * np.pi * np.fft.rfftfreq(temporal_size, d=fft_dt)
+    # Compute the temporal power spectrum using the Matérn spectral density.
     temporal_power = (
         2 * np.pi
         * _matern_spectral_density_1d(omega_t, time_p, rho_t)
         / fft_dt
     )
+    # Compute the temporal covariance and correlation functions using the inverse FFT of the temporal power spectrum.
     temporal_covariance = np.fft.irfft(temporal_power, n=temporal_size)
     temporal_correlation = (
         temporal_covariance[: temporal_refinement * nt : temporal_refinement]
         / temporal_covariance[0]
     )
+    # Normalize the temporal power spectrum by the zero-lag covariance to ensure unit variance.
     temporal_power /= temporal_covariance[0]
 
     if run_forecast:

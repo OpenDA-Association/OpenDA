@@ -45,6 +45,7 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 	private static final String[] SMOOTHNESS_VALUES = {"rough", "moderate", "smooth", "extraSmooth"};
 	private static final String[] TIME_SCALE_UNITS = {"days", "hours", "minutes", "seconds"};
 	private static final String[] HORIZONTAL_SCALE_UNITS = {"cm", "m", "km"};
+	private final String pythonScript;
 	private double initialValue;
 	private String id;
 
@@ -153,7 +154,7 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 			throw new IllegalArgumentException("Configuration file must not be null");
 		}
 		SpectralNoisePythonModelConfigXML parsedConfig = (SpectralNoisePythonModelConfigXML) CastorUtils.parse(configFile, SpectralNoisePythonModelConfigXML.class);
-		//int noiseItemCount = parsedConfig.getNoiseItemCount();
+		pythonScript = parsedConfig.getPythonScript();
 
 		String[] dateTimes = parsedConfig.getSimulationTimespan().getContent().split(",");
 		long tFirstMillis;
@@ -254,5 +255,9 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 
 	public void setTimeHorizon(ITime timeHorizon) {
 		this.timeHorizon = timeHorizon;
+	}
+
+	public String getPythonScript() {
+		return pythonScript;
 	}
 }

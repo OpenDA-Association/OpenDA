@@ -7,9 +7,13 @@ are resolved against the configuration file's directory.
 The configuration may be sectionless or use a [noise] section. Values may be
 quoted.
 All model settings are required except initial_noise_file, which defaults to
-None, and output_noise_file, which defaults to noise2d.nc. Existing output
-files are overwritten with a warning. Set generate_figure to True to display a
-figure; it defaults to False.
+None, initial_value, which defaults to the model's configured value, and
+output_noise_file, which defaults to noise2d.nc. Set seed_number to an integer
+for reproducible output or None for fresh randomness on each run. Set
+initial_value to a number for a uniform initial field or "random" for a
+spatially correlated random initial field. Existing output files are
+overwritten with a warning. Set generate_figure to True to display a figure;
+it defaults to False.
 When run as a script, prints the Python executable, script, and configuration
 paths at startup.
 """
@@ -27,6 +31,8 @@ _SETTING_TYPES = {
     "start_time": str,
     "stop_time": str,
     "standard_deviation": float,
+    "seed_number": int,
+    "initial_value": str,
     "forecast": bool,
     "time_correlation_scale": float,
     "time_correlation_scale_unit": str,
@@ -73,6 +79,12 @@ def load_configuration(filename="noise2d_config.ini"):
             if name == "initial_noise_file":
                 settings[name] = None
                 continue
+            if name == "seed_number":
+                settings[name] = model.seed_number
+                continue
+            if name == "initial_value":
+                settings[name] = model.initial_value
+                continue
             if name == "output_noise_file":
                 settings[name] = "noise2d.nc"
                 continue
@@ -87,6 +99,20 @@ def load_configuration(filename="noise2d_config.ini"):
             value = value[1:-1]
         if name == "initial_noise_file" and value.lower() in ("", "none"):
             settings[name] = None
+            continue
+        if name == "seed_number" and value.lower() == "none":
+            settings[name] = None
+            continue
+        if name == "initial_value":
+            if value.lower() == "random":
+                settings[name] = "random"
+                continue
+            try:
+                settings[name] = float(value)
+            except ValueError as exc:
+                raise ValueError(
+                    "initial_value must be a number or 'random'"
+                ) from exc
             continue
         if not value:
             raise ValueError(f"Configuration setting cannot be empty: {name}")
@@ -145,7 +171,7 @@ if __name__ == "__main__":
         "--initial-seed",
         type=int,
         default=None,
-        help="random seed for generating initial condition with spatial covariance (default: use initial_value from configuration)",
+        help="seed for initial_value='random' (defaults to --seed)",
     )
     args = parser.parse_args()
     print(f"Python executable: {sys.executable}", flush=True)

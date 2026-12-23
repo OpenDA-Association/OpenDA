@@ -36,10 +36,6 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 	protected ITime timeHorizon = null;
 	private SpectralNoisePythonModelInstanceConfigReader config;
 	private NetcdfDataObject noiseDataObject;
-	private final File pathtoPythonScript = new File("c:\\openda\\master\\public\\core\\java\\src\\org\\openda\\noiseModels\\generate_noise_2d.py");;
-
-	public FourierTransformPythonNoiseModelInstance() {
-	}
 
 	public FourierTransformPythonNoiseModelInstance(ITime timeHorizon) {
 		if (timeHorizon != null) {
@@ -443,7 +439,7 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 	}*/
 
 	private IGridTimeSeriesExchangeItem getExchangeItemFromPythonRun(Path path, NetcdfDataObject noiseDataObject, File runDir) throws IOException, InterruptedException {
-		Process process = new ProcessBuilder("python", pathtoPythonScript.getAbsolutePath(), path.toAbsolutePath().toString())
+		Process process = new ProcessBuilder("python", config.getPythonScript(), path.toAbsolutePath().toString())
 			.directory(runDir)
 			.redirectErrorStream(true)
 			.start();
