@@ -39,9 +39,8 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 	private boolean autoNoise;
 
 	public FourierTransformPythonNoiseModelInstance(ITime timeHorizon) {
-		if (timeHorizon != null) {
-			this.timeHorizon = new Time(timeHorizon);
-		}
+		if (timeHorizon == null) return;
+		this.timeHorizon = new Time(timeHorizon);
 	}
 
 	// Configuration
@@ -77,16 +76,14 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 		if (n != stochParNames.size())
 			throw new java.lang.RuntimeException("setParameters size mismatch");
 		for (int i = 0; i < this.stochParNames.size(); i++) {
-			// check validity of parameters omega>0 and t_damp>0;
 			pars.put(stochParNames.get(i), Math.max(parameters.getValue(i), 0.0));
 		}
 	}
 
 	public void axpyOnParameters(double alpha, IVector vector) {
 		IVector temp = this.getParameters();
-		temp.axpy(alpha, vector); //do axpy on parameters as axplicit Vector-object
+		temp.axpy(alpha, vector);
 		this.setParameters(temp);
-		// nothing special in this model
 	}
 
 	@Override
@@ -160,9 +157,6 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 	}
 
 	public ITime getTimeHorizon() {
-		// TODO: get from config file reader
-		Time timeHorizon = new Time(this.pars.get("t_start"), this.pars.get("t_stop"));
-		timeHorizon.setStep(this.pars.get("t_step"));
 		return timeHorizon;
 	}
 
@@ -400,10 +394,9 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 		this.timeStep = 0;
 
 		System.out.println("FourierTransformPythonNoiseModelInstance.initialize: timehorizon=" + timeHorizon);
-		config.setTimeHorizon(timeHorizon); // set time horizon in config reader for later use in getExchangeItemFromPythonRun()
+		config.setTimeHorizon(timeHorizon);
 		Path path = new File(this.workingDir, "noise2d_config.ini").toPath();
-		config.writeNoiseIni(path, "None", autoNoise); // write noise ini file for python script
-		// Read x and y like MapsNoiseModel
+		config.writeNoiseIni(path, "None", autoNoise);
 		try {
 			noiseDataObject = new NetcdfDataObject();
 			IGridTimeSeriesExchangeItem exchangeItemFromPythonRun = getExchangeItemFromPythonRun(path, noiseDataObject, path.getParent().toFile());
@@ -416,31 +409,16 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 			double initialValue = config.getInitialValue();
 			TreeVector statePart = new TreeVector("state", new Vector(x.length * y.length), y.length, x.length);
 			this.initialValues.put(config.getId(), initialValue);
-			//exchangeItemFromPythonRun.setValues(initialValue);
 			statePart.setValues(exchangeItemFromPythonRun.getValuesAsDoublesForSingleTimeIndex(0));
 			this.state = new TreeVector("state");
 			this.state.addChild(statePart);
 		} catch (IOException | InterruptedException e) {
 			throw new RuntimeException(e);
 		}
-
-
 	}
 
-/*	public static void main(String[] args) {
-		try {
-			//File pathtoPythonScript = new File("C:\\openda\\featureBranchAlpha\\public\\core\\java\\src\\org\\openda\\noiseModels\\generate_noise_2d.py");
-			Path path = new File(this.workingDir, "noise2d_config.ini").toPath();
-			IExchangeItem exchangeItem = getExchangeItemFromPythonRun(path);
-			double[] newValues = exchangeItem.getValuesAsDoubles();
-			System.out.println("New values from NetCDF: " + java.util.Arrays.toString(newValues));
-		} catch (Exception e) {
-			throw new RuntimeException(e);
-		}
-	}*/
-
 	private IGridTimeSeriesExchangeItem getExchangeItemFromPythonRun(Path path, NetcdfDataObject noiseDataObject, File runDir) throws IOException, InterruptedException {
-		Process process = new ProcessBuilder("python", config.getPythonScript(), path.toAbsolutePath().toString())
+		Process process = new ProcessBuilder(config.getPythonExecutable(), config.getPythonScript(), path.toAbsolutePath().toString())
 			.directory(runDir)
 			.redirectErrorStream(true)
 			.start();

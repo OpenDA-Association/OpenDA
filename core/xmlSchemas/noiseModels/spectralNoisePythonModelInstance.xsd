@@ -106,6 +106,7 @@
   </xs:complexType>
   <xs:complexType name="SpectralNoisePythonModelConfigXML">
     <xs:sequence>
+      <xs:element name="pythonExecutable" type="xs:string"/>
       <xs:element name="pythonScript" type="xs:string"/>
       <xs:element name="simulationTimespan" type="simulationTimespanXML"/>
       <xs:element name="noiseItem" type="noiseItemXML"/>

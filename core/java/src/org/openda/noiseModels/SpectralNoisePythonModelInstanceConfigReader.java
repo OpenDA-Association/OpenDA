@@ -46,6 +46,7 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 	private static final String[] TIME_SCALE_UNITS = {"days", "hours", "minutes", "seconds"};
 	private static final String[] HORIZONTAL_SCALE_UNITS = {"cm", "m", "km"};
 	private final String pythonScript;
+	private final String pythonExecutable;
 	private double initialValue;
 	private String id;
 
@@ -155,6 +156,7 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 		}
 		SpectralNoisePythonModelConfigXML parsedConfig = (SpectralNoisePythonModelConfigXML) CastorUtils.parse(configFile, SpectralNoisePythonModelConfigXML.class);
 		pythonScript = parsedConfig.getPythonScript();
+		pythonExecutable = parsedConfig.getPythonExecutable();
 
 		String[] dateTimes = parsedConfig.getSimulationTimespan().getContent().split(",");
 		long tFirstMillis;
@@ -259,5 +261,9 @@ public class SpectralNoisePythonModelInstanceConfigReader {
 
 	public String getPythonScript() {
 		return pythonScript;
+	}
+
+	public String getPythonExecutable() {
+		return pythonExecutable;
 	}
 }
