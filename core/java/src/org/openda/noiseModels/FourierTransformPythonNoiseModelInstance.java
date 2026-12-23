@@ -9,13 +9,19 @@ import org.openda.utils.*;
 import org.openda.utils.io.FileBasedModelState;
 
 import java.io.*;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.text.ParseException;
+import java.text.SimpleDateFormat;
 import java.util.HashMap;
 import java.util.Map;
 
 public class FourierTransformPythonNoiseModelInstance extends Instance implements IStochModelInstance {
 
+	private static final String NOISE_FILE_NAME = "noise2d.nc";
+	private static final String NOISE_INPUT_FILE_NAME = "noise2d_input.nc";
+	private static final SimpleDateFormat debugDateFormat = new SimpleDateFormat("yyyyMMddHHmmssSSS");
 	protected Map<String, IExchangeItem> outputSeries = new HashMap<>();
 	protected Map<String, Double> initialValues = new HashMap<>();
 	protected HashMap<String, Double> pars = new HashMap<String, Double>();
@@ -177,11 +183,19 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 		System.out.println("FourierTransformPythonNoiseModelInstance.compute: timehorizon=" + timeHorizon);
 		config.setTimeHorizon(timeHorizon);
 		Path path = new File(this.workingDir, "noise2d_config.ini").toPath();
-		config.writeNoiseIni(path, "noise2d.nc");
+		config.writeNoiseIni(path, NOISE_INPUT_FILE_NAME);
 		noiseDataObject.finish();
 		try {
 			noiseDataObject = new NetcdfDataObject();
-			IGridTimeSeriesExchangeItem exchangeItem = getExchangeItemFromPythonRun(path, noiseDataObject);
+			File runDir = path.getParent().toFile();
+			File noiseFromPython = new File(runDir, NOISE_FILE_NAME);
+			File noiseFromOpenDA = new File(runDir, NOISE_INPUT_FILE_NAME);
+			Files.copy(noiseFromPython.toPath(), noiseFromOpenDA.toPath(), StandardCopyOption.REPLACE_EXISTING);
+			IGridTimeSeriesExchangeItem exchangeItem = getExchangeItemFromPythonRun(path, noiseDataObject, runDir);
+			System.out.println("FourierTransformPythonNoiseModelInstance.compute: Time info from exchange item: " + exchangeItem.getTimeInfo());
+			String debugDateString = debugDateFormat.format(System.currentTimeMillis());
+			File debugNoiseFile = new File(runDir, "noise2d_" + thisInstanceNumber + "_" + debugDateString + ".nc");
+			Files.copy(noiseFromPython.toPath(), debugNoiseFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
 			outputSeries.put(exchangeItem.getId(), exchangeItem);
 			state.setValues(exchangeItem.getValuesAsDoublesForSingleTimeIndex(exchangeItem.getTimes().length - 1));
 		} catch (IOException | InterruptedException e) {
@@ -395,7 +409,7 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 		// Read x and y like MapsNoiseModel
 		try {
 			noiseDataObject = new NetcdfDataObject();
-			IGridTimeSeriesExchangeItem exchangeItemFromPythonRun = getExchangeItemFromPythonRun(path, noiseDataObject);
+			IGridTimeSeriesExchangeItem exchangeItemFromPythonRun = getExchangeItemFromPythonRun(path, noiseDataObject, path.getParent().toFile());
 			ITimeInfo timeInfo = exchangeItemFromPythonRun.getTimeInfo();
 			System.out.println("FourierTransformPythonNoiseModelInstance.initialize: Time info from exchange item: " + timeInfo);
 			outputSeries.put(exchangeItemFromPythonRun.getId(), exchangeItemFromPythonRun);
@@ -428,8 +442,7 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 		}
 	}*/
 
-	private IGridTimeSeriesExchangeItem getExchangeItemFromPythonRun(Path path, NetcdfDataObject noiseDataObject) throws IOException, InterruptedException {
-		File runDir = path.getParent().toFile();
+	private IGridTimeSeriesExchangeItem getExchangeItemFromPythonRun(Path path, NetcdfDataObject noiseDataObject, File runDir) throws IOException, InterruptedException {
 		Process process = new ProcessBuilder("python", pathtoPythonScript.getAbsolutePath(), path.toAbsolutePath().toString())
 			.directory(runDir)
 			.redirectErrorStream(true)
@@ -441,7 +454,7 @@ public class FourierTransformPythonNoiseModelInstance extends Instance implement
 		System.out.println(output);
 		System.out.println("Exit code: " + exitCode);
 
-		noiseDataObject.initialize(runDir, new String[]{"noise2d.nc", "true", "false", NetcdfUtils.NETCDF_FORMAT + "=NETCDF4"});
+		noiseDataObject.initialize(runDir, new String[]{NOISE_FILE_NAME, "true", "false", NetcdfUtils.NETCDF_FORMAT + "=NETCDF4"});
 		return (IGridTimeSeriesExchangeItem) noiseDataObject.getDataObjectExchangeItem("noise");
 	}
 }

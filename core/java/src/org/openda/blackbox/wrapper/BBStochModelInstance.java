@@ -1673,6 +1673,8 @@ public class BBStochModelInstance extends Instance implements IStochModelInstanc
 							"Currently only able to handle 1D long/lat arrays, exchange item " + noiseModelExchangeItem.getId());
 				}
 			}
+			if (noiseModelExchangeItem instanceof IGridTimeSeriesExchangeItem) return ((IGridTimeSeriesExchangeItem) noiseModelExchangeItem).getValuesAsDoublesForSingleTimeIndex(timeStepIndex);
+
 			Object valuesObject = noiseModelExchangeItem.getValues();
 			if (!(valuesObject instanceof IArray)) {
 				throw new RuntimeException(
@@ -1931,8 +1933,11 @@ public class BBStochModelInstance extends Instance implements IStochModelInstanc
 					}
 					break;
 				case BBRegularisationConstantConfig.TRANSFORMATION_SET:
-					throw new RuntimeException("addNoiseToExchangeItemForOneTimeStep on " + modelExchangeItem.getId() +
-						": invalid call for setting values");
+					if (modelExchangeItem instanceof IGridTimeSeriesExchangeItem) {
+						((IGridTimeSeriesExchangeItem)modelExchangeItem).setValuesAsDoublesForSingleTimeIndex(timeIndex, noise);
+					} else {
+						modelExchangeItem.setValuesAsDoubles(noise);
+					}
 			}
 		}
 	}
