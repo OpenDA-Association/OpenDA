@@ -274,15 +274,15 @@ public class MapsNoiseModelInstance extends Instance implements IStochModelInsta
 			double x[];
 			double y[];
 			try {
-				x = parseGridOneDim(xValuesString);				
+				x = GeometryUtils.parseGridOneDim(xValuesString);
 			} catch (Exception e) {
 				throw new RuntimeException("Problems parsing x-grid");
 			}
 			try {
-				y = parseGridOneDim(yValuesString);				
+				y = GeometryUtils.parseGridOneDim(yValuesString);
 			} catch (Exception e) {
 				throw new RuntimeException("Problems parsing y-grid");
-			}			
+			}
 			System.out.println("x="+xValuesString);
 			System.out.println("y="+yValuesString);
 			this.xSize.put(id, x.length);
